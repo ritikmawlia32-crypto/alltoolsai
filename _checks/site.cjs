@@ -1,11 +1,15 @@
 // From the repository root, run with Node.js 20+ using node _checks/site.cjs
-// Checks the inline JavaScript against small DOM stubs. No network or browser required.
+// Checks the site JavaScript against small DOM stubs. No network or browser required.
 // Media conversion and other browser APIs still need separate integration testing.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
-// Keep index.html, assets/tools.js and tools/*.html together when testing a checkout.
+// Full checkout needs index.html, assets/tools.js, assets/site.js, sitemap.xml and tools/*.html.
+// For a small download, use --core after the index.html path with both JavaScript files.
 const path=require('node:path');
-const file=process.argv[2]||path.join(__dirname,'..','index.html'),html=fs.readFileSync(file,'utf8');
+const file=process.argv.slice(2).find(a=>a!=='--core')||path.join(__dirname,'..','index.html'),html=fs.readFileSync(file,'utf8');
 const root=path.dirname(file);
+for(const resource of ['assets/tools.js','assets/site.js']){
+ if(!fs.existsSync(path.join(root,resource)))throw new Error('Incomplete local copy. Fetch assets/tools.js and assets/site.js at the same revision as index.html. Use --core to skip individual tool page and sitemap checks.');
+}
 const engine = fs.readFileSync(path.join(root,'assets','tools.js'),'utf8');
 const tests=[], test=(name,fn)=>tests.push([name,fn]);
 const nodes=Object.create(null);
@@ -49,7 +53,38 @@ test('empty keywords',()=>assert.equal(run('keyworddensity',{txt:'  ',limit:'5'}
 test('simple markdown',()=>assert.equal(run('markdown',{txt:'# Test\nHello **bold** and *light*.'}),'<h1>Test</h1><br>Hello <b>bold</b> and <i>light</i>.'));
 test('markdown text and code',()=>assert.equal(run('markdown',{txt:'Use `**bold**` & <test>'}),'Use <code>**bold**</code> &amp; &lt;test&gt;'));
 test('YouTube checklist layout',()=>assert.match(run('ytseo',{titleText:'demo',tags:'',desc:'hi'}),/\n\nTitle length: 4\/100\nTags: 0/));
-test('sitemap matches declared tool URLs',()=>{
+test('search in Hindi, English and Hinglish, both conversion directions and phone layout',()=>{
+  const searchScript=fs.readFileSync(path.join(root,'assets','site.js'),'utf8');
+  const list=[...html.matchAll(/<article class="card" data-id="(.*?)" data-cat="(.*?)">.*?<h3>(.*?)<\/h3><p>(.*?)<\/p>/g)].map(([,id,cat,name,desc])=>({
+    dataset:{id,cat},querySelector:tag=>({textContent:tag==='h3'?name:desc})
+  }));
+  assert.equal(list.length,cards.length);
+  const ui=new Map();
+  const item=id=>{
+    if(!ui.has(id))ui.set(id,{value:'',placeholder:'Long example',classList:{toggle(){}},setAttribute(){},addEventListener(){},
+      querySelector:item,querySelectorAll:selector=>selector==='.card'?list:[]});
+    return ui.get(id)
+  };
+  for(const card of list)Object.defineProperty(card,'nextSibling',{get(){return list[list.indexOf(this)+1]||null}});
+  item('grid').insertBefore=(card,next)=>{
+    list.splice(list.indexOf(card),1);
+    list.splice(next?list.indexOf(next):list.length,0,card);
+  };
+  item('grid').prepend=card=>item('grid').insertBefore(card,list[0]);
+  const media={matches:false,addEventListener(type,callback){if(type==='change')this.change=callback}};
+  const doc={documentElement:{dataset:{}},getElementById:item,querySelector:item,querySelectorAll(){return []},addEventListener(){}};
+  vm.runInNewContext(searchScript,{window:{matchMedia:()=>media},document:doc,location:{hash:''},addEventListener(){}},{timeout:1500});
+  const box=item('search');
+  media.matches=true;media.change();assert.equal(box.placeholder,'Search '+list.length+' tools');
+  media.matches=false;media.change();assert.equal(box.placeholder,'Long example');
+  function results(text){box.value=text;box.oninput();return list.filter(card=>!card.hidden).map(card=>card.dataset.id)}
+  for(const [text,id] of [['फोटो से PDF','imagepdf'],['PDF से फोटो','pdftoimage'],['फोटो को पीडीएफ में कैसे बदलें','imagepdf'],['PDF to Image','pdftoimage'],['photo se pdf','imagepdf'],['JPG to PDF','imagepdf'],['PDF to PNG','pdftoimage'],['फ़ोटो से पीडीएफ','imagepdf'],['photo size kam','compress'],['शब्द','word'],['age','age'],['उम्र','age'],['प्रतिशत निकालें','percentage'],['qr code','qr'],['text to voice','speech'],['इसकाकोईमेलनहीं',undefined]])assert.equal(results(text)[0],id,text);
+  assert.equal(results('pdf').length,2);
+  assert.equal(results('').length,list.length);
+  for(const c of [...list])assert.equal(results(c.querySelector('h3').textContent)[0],c.dataset.id,c.dataset.id);
+  assert.deepEqual(results(''),cards);
+});
+if(!process.argv.includes('--core'))test('sitemap matches declared tool URLs',()=>{
   const xml=fs.readFileSync(path.join(root,'sitemap.xml'),'utf8');
   const urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
   const anchors=[...html.matchAll(/class="card" data-id="([^"]+)"[^>]*><a href="(tools\/[\w-]+\.html)"/g)];
@@ -67,4 +102,5 @@ test('sitemap matches declared tool URLs',()=>{
 });
 let pass=0;
 for(let [name,f] of tests){try{f();pass++}catch(e){console.log('FAIL',name, e.message.substring(0,130))}}
+if(process.argv.includes('--core'))console.log('Core tests only. Skipped sitemap and individual HTML file inspection.');
 console.log('Passed',pass,'/',tests.length);if(pass!==tests.length)process.exitCode=1
