@@ -26,7 +26,84 @@ password:['🔐 Password Generator',`<label>Password length (4–64)</label><inp
 case:['🔠 Text Case Converter',`<label>Enter your text</label><textarea id="txt"></textarea><button data-c="upper">UPPERCASE</button><button data-c="lower">lowercase</button><button data-c="title">Title Case</button><div class="result" id="out"></div><button class="secondary" id="copy">Copy Result</button>`,()=>{let r='';document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{let t=$('txt').value;r=b.dataset.c==='upper'?t.toUpperCase():b.dataset.c==='lower'?t.toLowerCase():t.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());$('out').textContent=r;});$('copy').onclick=()=>copy(r);}],
 qr:['📱 QR Code Generator',`<label>Text or website URL</label><input id="txt" placeholder="https://example.com"><button id="go">Generate QR Code</button><div id="out"></div>`,()=>{$('go').onclick=()=>{$('out').innerHTML='';if(!$('txt').value.trim())return $('out').textContent='Enter text or a URL.';if(!window.QRCode)return $('out').textContent='QR library did not load. Check internet.';new QRCode($('out'),{text:$('txt').value,width:200,height:200});};}],
 compress:['🖼️ Image Compressor',`<label>Choose an image</label><input id="file" type="file" accept="image/*"><label>Quality</label><input id="quality" type="range" min="30" max="95" value="75"><button id="go">Compress Image</button><div class="result" id="out"></div><a id="download" class="hide" download="compressed.jpg">Download compressed image</a>`,()=>{$('go').onclick=()=>{let f=$('file').files[0];if(!f)return $('out').textContent='Choose an image first.';let u=URL.createObjectURL(f),i=new Image();i.onload=()=>{let c=document.createElement('canvas'),s=Math.min(1,2000/Math.max(i.width,i.height));c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>{let a=$('download');a.href=URL.createObjectURL(b);a.classList.remove('hide');$('out').textContent=`Original ${(f.size/1024).toFixed(1)} KB → Compressed ${(b.size/1024).toFixed(1)} KB`;},'image/jpeg',+$('quality').value/100);URL.revokeObjectURL(u);};i.src=u;};}],
-imagepdf:['📄 Image to PDF',`<label>Select image(s)</label><input id="file" type="file" accept="image/*" multiple><button id="go">Create PDF</button><div class="result" id="out"></div>`,()=>{$('go').onclick=async()=>{let fs=[...$('file').files];if(!fs.length)return $('out').textContent='Choose at least one image.';if(!window.jspdf)return $('out').textContent='PDF library did not load. Check internet.';let {jsPDF}=jspdf,p=new jsPDF();for(let n=0;n<fs.length;n++){let data=await new Promise(r=>{let x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(fs[n]);}),im=new Image();await new Promise(r=>{im.onload=r;im.src=data});let w=p.internal.pageSize.getWidth(),h=p.internal.pageSize.getHeight(),s=Math.min(w/im.width,h/im.height);if(n)p.addPage();p.addImage(data,fs[n].type==='image/png'?'PNG':'JPEG',(w-im.width*s)/2,(h-im.height*s)/2,im.width*s,im.height*s);}p.save('images.pdf');$('out').textContent='PDF created; download started.';};}],
+imagepdf:['📄 Image to PDF',"<label>Select image(s)</label><input id=\"file\" type=\"file\" accept=\"image/jpeg,image/png,.jpg,.jpeg,.png\" multiple><button type=\"button\" class=\"secondary\" id=\"pdfSamples\">Try with sample files</button><p id=\"pdfSelection\" role=\"status\" style=\"margin:8px 0;color:var(--muted);\">No images selected.</p><div id=\"pdfPreview\" hidden style=\"display:flex;gap:8px;align-items:flex-start;margin:10px 0 16px;\"></div><button id=\"go\">Create PDF</button><div class=\"result\" id=\"out\"></div>",()=>{
+  const input=$('file'), sample=$('pdfSamples'), preview=$('pdfPreview'), status=$('pdfSelection'), go=$('go'), out=$('out');
+  let sampleData=[];
+  function setSamples(items){
+    sampleData=items;
+    preview.replaceChildren();
+    preview.hidden=!items.length;
+    items.forEach((data,i)=>{
+      const img=document.createElement('img');
+      img.src=data; img.alt='Sample notebook page '+(i+1);
+      img.style.cssText='width:calc((100% - 16px)/3);height:auto;max-width:150px;border-radius:8px;border:1px solid var(--stroke);';
+      preview.append(img);
+    });
+    status.textContent=items.length?'3 sample images selected. Choose your own images to replace them.':input.files.length?input.files.length+' image(s) selected.':'No images selected.';
+  }
+  function makePage(title, lines, n){
+    const c=document.createElement('canvas');c.width=900;c.height=1200;
+    const ctx=c.getContext('2d');if(!ctx)throw new Error('Canvas unavailable');
+    ctx.fillStyle='#f7f3e8';ctx.fillRect(0,0,c.width,c.height);
+    ctx.strokeStyle='#c8d8e2';ctx.lineWidth=1.5;
+    for(let y=165;y<1180;y+=48){ctx.beginPath();ctx.moveTo(35,y);ctx.lineTo(865,y);ctx.stroke();}
+    ctx.strokeStyle='#df9c9c';ctx.beginPath();ctx.moveTo(90,95);ctx.lineTo(90,1180);ctx.stroke();
+    ctx.fillStyle='#234568';ctx.font='italic bold 44px Georgia, serif';ctx.fillText(title,115,105);
+    ctx.font='italic 27px Georgia, serif';ctx.fillText('0'+n,790,55);
+    ctx.strokeStyle='#234568';ctx.beginPath();ctx.moveTo(115,125);ctx.lineTo(800,125);ctx.stroke();
+    ctx.font='italic 30px Georgia, serif';
+    let y=200;
+    lines.forEach((line,i)=>{
+      ctx.fillText((i+1)+'.',112,y);
+      let piece='';
+      line.split(' ').forEach(word=>{
+        const next=piece?piece+' '+word:word;
+        if(ctx.measureText(next).width>670&&piece){ctx.fillText(piece,160,y);y+=48;piece=word;}else piece=next;
+      });
+      ctx.fillText(piece,160,y);y+=96;
+    });
+    ctx.font='italic 21px Georgia, serif';ctx.fillText('AllTools AI • Sample notes',115,1145);
+    return c.toDataURL('image/jpeg',0.9);
+  }
+  input.addEventListener('change',()=>{setSamples([]);out.textContent='';});
+  sample.onclick=()=>{
+    try{
+      const pages=[
+        ['Economics',['Households supply factors of production.','Firms produce goods and services.','Income flows to households.','Spending flows back to firms.','Output, income and expenditure are equal.']],
+        ['English',['Read the question carefully.','Underline the key words.','Use clear, simple sentences.','Give a reason or example.','Check spelling and punctuation.']],
+        ['Study planner',['Revise one topic at a time.','Write a definition in your own words.','Solve three practice questions.','Check mistakes and correct them.','Review the topic again tomorrow.']]
+      ];
+      const items=pages.map((p,i)=>makePage(p[0],p[1],i+1));
+      input.value='';setSamples(items);out.textContent='';
+    }catch(e){out.textContent='Sample images could not be generated. You can still choose your own JPG or PNG images.';}
+  };
+  function readFile(file){
+    return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read file'));reader.onabort=()=>reject(new Error('File read cancelled'));reader.readAsDataURL(file);});
+  }
+  function decode(data){
+    return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Could not read image'));im.src=data;});
+  }
+  go.onclick=async()=>{
+    const fs=[...input.files], items=sampleData.slice(), count=items.length||fs.length;
+    if(!count){out.textContent='Choose at least one JPG or PNG image, or try the sample files.';return;}
+    if(!window.jspdf?.jsPDF){out.textContent='PDF library did not load. Check internet.';return;}
+    go.disabled=sample.disabled=input.disabled=true;out.textContent='Creating PDF…';
+    try{
+      const {jsPDF}=window.jspdf,pdf=new jsPDF();
+      for(let n=0;n<count;n++){
+        const data=items.length?items[n]:await readFile(fs[n]);
+        const format=/^data:image\/png[;,]/i.test(data)?'PNG':/^data:image\/(?:jpeg|jpg)[;,]/i.test(data)?'JPEG':null;
+        if(!format)throw new Error('Unsupported image type');
+        const im=await decode(data),w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight(),s=Math.min(w/im.width,h/im.height);
+        if(n)pdf.addPage();
+        pdf.addImage(data,format,(w-im.width*s)/2,(h-im.height*s)/2,im.width*s,im.height*s);
+      }
+      pdf.save('images.pdf');
+      out.textContent='PDF created with '+count+' page'+(count===1?'':'s')+'; download started.';
+    }catch(e){out.textContent='Could not create the PDF. Make sure all images are valid JPG or PNG files, then try again.';}
+    finally{go.disabled=sample.disabled=input.disabled=false;}
+  };
+}],
 pdftoimage:['📑 PDF to Image',`<label>Choose a PDF</label><input id="file" type="file" accept="application/pdf"><button id="go">Convert PDF Pages to PNG</button><div class="result" id="out"></div><div id="links"></div>`,()=>{$('go').onclick=async()=>{let f=$('file').files[0];if(!f)return $('out').textContent='Choose a PDF first.';if(!window.pdfjsLib)return $('out').textContent='PDF library did not load. Check internet.';pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';try{let pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;$('links').innerHTML='';for(let n=1;n<=pdf.numPages;n++){let page=await pdf.getPage(n),v=page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await page.render({canvasContext:c.getContext('2d'),viewport:v}).promise;let a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`page-${n}.png`;a.textContent=`Download page ${n} PNG`;a.style.display='block';$('links').append(a);}$('out').textContent='Done. Download each page below.';}catch(e){$('out').textContent='Could not read this PDF.';}};}],
 speech:['🔊 Text to Speech',`<label>Enter text</label><textarea id="txt"></textarea><button id="go">▶ Speak</button><button class="secondary" id="stop">■ Stop</button><div class="result">Uses voices available in your browser.</div>`,()=>{$('go').onclick=()=>{if(!$('txt').value.trim())return alert('Enter some text.');speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance($('txt').value));};$('stop').onclick=()=>speechSynthesis.cancel();}],
 youtube:['▶️ YouTube Thumbnail',`<label>YouTube URL or video ID</label><input id="txt" placeholder="https://www.youtube.com/watch?v=..."><button id="go">Show Thumbnail</button><div id="out"></div>`,()=>{$('go').onclick=()=>{let v=$('txt').value.trim(),id=v.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/)?.[1]||(/^[\w-]{11}$/.test(v)?v:null);$('out').innerHTML='';if(!id)return $('out').textContent='Enter a valid YouTube URL or video ID.';let im=document.createElement('img');im.src=`https://img.youtube.com/vi/${id}/maxresdefault.jpg`;im.style='width:min(100%,640px);display:block;margin:12px 0';im.onerror=()=>im.src=`https://img.youtube.com/vi/${id}/hqdefault.jpg`;$('out').append(im);};}],
