@@ -1,0 +1,13 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>WhatsApp enquiry samples | AllTools AI</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#222;font:16px/1.5 system-ui}main{max-width:610px;margin:4vh auto;padding:15px}header{color:white;background:var(--tone);padding:32px;border-radius:24px 24px 0 0}small{letter-spacing:3px}h1{font:44px/1.06 Georgia;margin:18px 0 0}form{background:white;padding:28px;border-radius:0 0 24px 24px}select,input,button{display:block;width:100%;padding:12px;font:inherit;border:1px solid #ccc;border-radius:10px;background:white;color:inherit;margin:5px 0 16px}button{color:white;background:var(--tone);cursor:pointer}output{white-space:pre-line;overflow-wrap:anywhere}footer{padding:20px}a{color:var(--tone);font-weight:bold}</style>
+<main><header><small>ALLTOOLS AI / SAMPLE</small><h1></h1></header><form></form><footer>Interactive preview only. Nothing is sent or booked. Use sample details.<p>Custom branded page with WhatsApp click-to-chat and one revision · ₹2,500 once. HTML file included. Hosting and domain separate.</p><a href="mailto:ritikmawlia32@gmail.com?subject=Custom%20enquiry%20page">Ask about setup →</a></footer></main>
+<script>
+const types={
+wedding:['#234e44','Tell us about your celebration.','Coverage|Photography|Film|Photography and film','Events and dates','Venue and city','Guest count'],
+bridal:['#763653','Plan your bridal look.','Occasion|Wedding|Engagement|Reception|Party','Event date','Ready by','Venue and city','Number of people'],
+auto:['#203d65','Find the right finish for your car.','Service|Paint protection film|Ceramic coating|Detailing|Need advice','Make, model and year','Paint condition','Preferred visit date']};
+const [tone,title,...fields]=types[location.hash.slice(1)]||types.wedding;
+document.body.style.setProperty('--tone',tone);document.querySelector('h1').textContent=title;
+const form=document.querySelector('form');form.innerHTML=fields.map(field=>{const [name,...opts]=field.split('|');return '<label>'+name+(opts.length?'<select>'+opts.map(o=>'<option>'+o+'</option>').join('')+'</select>':'<input required maxlength="90">')+'</label>'}).join('')+'<button>Preview WhatsApp message →</button><output></output>';
+const out=document.querySelector('output');form.oninput=()=>out.textContent='';form.onsubmit=e=>{e.preventDefault();out.textContent='Hello! Could you confirm availability and a quote?\n'+fields.map((key,i)=>key.split('|')[0]+': '+form.elements[i].value).join('\n')};
+</script></html>
